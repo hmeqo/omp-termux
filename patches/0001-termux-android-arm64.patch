@@ -3,9 +3,9 @@
 #   upstream  : https://github.com/can1357/oh-my-pi        (MIT)
 #   pull      : https://github.com/can1357/oh-my-pi/pull/6350
 #   head sha  : 5981c2d61da6030829b2581e820a52c277035855  (base: main e0996aad2cf4)
-#   rebased   : 2026-11-23 onto v19.1.0 (a7135b8); the CHANGELOG hunks are dropped.
+#   rebased   : 2026-11-30 onto v19.3.0 (828ffec); the CHANGELOG hunks are dropped.
 #
-# 15 files, +93/-40 against v19.1.0. Summary:
+# 16 files, +96/-43 against v19.3.0. Summary:
 #   crates/natives              arboard + clipboard/desktop modules become
 #                               cfg(not(target_os = "android")) — arboard has no
 #                               Android backend.
@@ -74,6 +74,13 @@ index 144dd2a..206cf82 100644
  pub mod sys {
  	use std::{
  		fs,
+@@ -156,5 +156,5 @@
+ /// The value of the first `name=value` among `vars`; `None` when none sets `name`.
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "android", target_os = "linux", target_os = "macos"))]
+ fn env_var_value<'a>(mut vars: impl Iterator<Item = &'a [u8]>, name: &[u8]) -> Option<&'a [u8]> {
+ 	vars.find_map(|var| var.strip_prefix(name)?.strip_prefix(b"="))
+ }
 @@ -197,7 +197,7 @@ pub mod sys {
  	}
  }
@@ -209,14 +216,14 @@ diff --git a/crates/natives/Cargo.toml b/crates/natives/Cargo.toml
 index c2bd26b..7f3c277 100644
 --- a/crates/natives/Cargo.toml
 +++ b/crates/natives/Cargo.toml
-@@ -25,7 +25,6 @@ wayland-pipewire = ["dep:pipewire"]
+@@ -18,7 +18,6 @@ [dependencies]
  [dependencies]
  anyhow.workspace = true
  async-trait.workspace = true
 -arboard.workspace = true
  base64.workspace = true
  fontdue.workspace = true
- grep-matcher.workspace = true
+ ttf-parser.workspace = true
 @@ -93,6 +92,9 @@ objc2-application-services = { version = "=0.3.2", default-features = true }
  objc2-core-foundation = "=0.3.2"
  unicode-bidi = "=0.3.18"
@@ -482,3 +489,17 @@ index 451dfc7..db311be 100644
  		}
  		Ok(())
  	}
+diff --git a/crates/natives/src/pty/unix.rs b/crates/natives/src/pty/unix.rs
+--- a/crates/natives/src/pty/unix.rs
++++ b/crates/natives/src/pty/unix.rs
+@@ -52,8 +52,8 @@
+ 				return Err(io::Error::last_os_error());
+ 			}
+-			#[cfg(target_os = "linux")]
++			#[cfg(any(target_os = "android", target_os = "linux"))]
+ 			let controlling = libc::ioctl(0, libc::TIOCSCTTY, 0);
+-			#[cfg(not(target_os = "linux"))]
++			#[cfg(not(any(target_os = "android", target_os = "linux")))]
+ 			let controlling = libc::ioctl(0, libc::c_ulong::from(libc::TIOCSCTTY), 0);
+ 			if controlling == -1 {
+ 				return Err(io::Error::last_os_error());
