@@ -3,9 +3,9 @@
 #   upstream  : https://github.com/can1357/oh-my-pi        (MIT)
 #   pull      : https://github.com/can1357/oh-my-pi/pull/6350
 #   head sha  : 5981c2d61da6030829b2581e820a52c277035855  (base: main e0996aad2cf4)
-#   rebased   : 2026-11-30 onto v19.3.0 (828ffec); the CHANGELOG hunks are dropped.
+#   rebased   : 2026-12-01 onto v19.4.0 (b28a3d9); the CHANGELOG hunks are dropped.
 #
-# 16 files, +96/-43 against v19.3.0. Summary:
+# 16 files, +96/-43 against v19.4.0. Summary:
 #   crates/natives              arboard + clipboard/desktop modules become
 #                               cfg(not(target_os = "android")) — arboard has no
 #                               Android backend.
@@ -216,8 +216,9 @@ diff --git a/crates/natives/Cargo.toml b/crates/natives/Cargo.toml
 index c2bd26b..7f3c277 100644
 --- a/crates/natives/Cargo.toml
 +++ b/crates/natives/Cargo.toml
-@@ -18,7 +18,6 @@ [dependencies]
+@@ -18,8 +18,7 @@ [dependencies]
  [dependencies]
+ aho-corasick.workspace = true
  anyhow.workspace = true
  async-trait.workspace = true
 -arboard.workspace = true
@@ -238,7 +239,7 @@ diff --git a/crates/natives/src/lib.rs b/crates/natives/src/lib.rs
 index dc5e9b6..2623cfa 100644
 --- a/crates/natives/src/lib.rs
 +++ b/crates/natives/src/lib.rs
-@@ -30,10 +30,12 @@ pub mod applefm;
+@@ -30,12 +30,14 @@ pub mod applefm;
  pub mod block;
  #[cfg(all(target_os = "linux", target_env = "gnu"))]
  mod bundled_libc;
@@ -247,6 +248,8 @@ index dc5e9b6..2623cfa 100644
  pub mod console_input;
  pub mod console_threads;
  pub mod crash_handler;
+ #[cfg(target_os = "linux")]
+ mod dbus_rt;
 +#[cfg(not(target_os = "android"))]
  pub mod desktop;
  pub mod devicecheck;
