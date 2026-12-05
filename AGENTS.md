@@ -124,9 +124,11 @@ sh tests/verify.sh                          # the local gate: syntax + shellchec
   resolves; `addon` = `native/$ADDON`; `cli` = the omp beside it). Verbs parse it with `IFS='|' read -r …`.
 - `artifact_version` reads `PI_NATIVES_VERSION_STAMP:<version>` and falls back to `__piNativesV<major>_<minor>_<patch>`; an
   unstamped addon is refused by the loader. Only the workstation path needs `stamp_artifact`.
-- `check_addons FULL`: probes the loaded copy and every leftover, but `FULL=1` (verify) prints at most two leftover
-  rows unless verbose (a failing leftover always prints); `FULL=0` (install) is silent on success and dies on the
-  loaded copy. `run_verify` adds `omp … starts` and ends with `result "verify ok"`.
+- `check_addons FULL`: probes the loaded copy and every leftover. The probe prints `platform|exports|state|missing`;
+  `state` is `ok` when the addon loaded with every expected export, `missing` when it loaded without one (advice:
+  upstream renames exports between releases). `FULL=1` (verify) prints at most two leftover rows unless verbose (a
+  missing or failed leftover always prints); `FULL=0` (install) warns on drift, stays silent otherwise, and dies only
+  when the loaded copy does not load. `run_verify` adds `omp … starts` and ends with `result "verify ok"`.
 - `cmd_status` prints `tool`, `omp`, one `addon` row per `natives_dirs` entry (size, `loaded`/`leftover`), `newest`
   when cached, and `paths`; `$HOME` collapses to `~`. `cmd_doctor` adds a `path` row per unreachable directory, or
   `path ok`. The build script parses the `omp` row: keep the format.

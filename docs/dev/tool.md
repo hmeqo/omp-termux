@@ -109,10 +109,14 @@ addon  18.18.0  ok (leftover)
 omp    18.18.3  starts         ok
 ```
 
+A `missing: <names>` row means the addon loaded but an expected export is absent. Upstream renames exports between
+releases, so that is advice, not a failed load: it warns and prints the row, and only a probe that cannot import the
+addon fails the run.
+
 It ends with `omp-termux: verify ok`. Rows go to stdout; progress (`==> ...`), warnings and errors go to stderr.
 `check_addons` loads the resolved copy and every leftover through bun and checks the export set (the modules Android
 trims are expected absent). It prints at most two leftover rows plus an
-`addon  +N more leftovers (OMP_TERMUX_VERBOSE=1 lists them)` line; a failing leftover always prints, and
+`addon  +N more leftovers (OMP_TERMUX_VERBOSE=1 lists them)` line; a missing or failed leftover always prints, and
 `OMP_TERMUX_VERBOSE=1` lists every row with its export count. Only the resolved copy can fail the run: a leftover of
 another release need not carry an addon for this platform. `run_verify` then runs the `omp` the user has (from
 `PATH`, else bun's roots), warns when it is not `$BUN_HOME/bin/omp`, and fails when it does not start. A failed copy

@@ -252,9 +252,13 @@ case "\${2:-}" in
 		d="\${2%/native/index.js}"
 		# $T/bunfail models "addon present but does not load"; an empty directory cannot load either.
 		if [ -f "$T/bunfail" ] || [ ! -f "\$d/native/pi_natives.android-arm64.node" ]; then
-			echo "android-arm64|0|countTokens"; exit 1
+			echo "cannot load the addon" >&2; exit 1
 		fi
-		echo "android-arm64|17|"; exit 0
+		# $T/bunload models a loaded addon whose exports drifted from the tool's list.
+		if [ -f "$T/bunload" ]; then
+			echo "android-arm64|17|missing|EditSession"; exit 0
+		fi
+		echo "android-arm64|17|ok|"; exit 0
 		;;
 esac
 if [ "\$1" = install ] && [ "\$2" = -g ] && [ -z "\${FAKE_BUN_NO_PROVISION:-}" ]; then
@@ -370,13 +374,34 @@ grep -q 'omp-termux: error: verification failed' /tmp/vverifyfail.log &&
 	ok "verify failure: ends with the error" || no "verify failure: no error line"
 rm -f "$T/bunfail"
 
+# Upstream renames native exports between releases: a loaded addon missing one is advice, not a failed load.
+: >"$T/bunload"
+mkdir -p "$T/.bun/install/cache/@oh-my-pi/pi-natives@0.0.2@@@1/native"
+pkg_json "0.0.2" >"$T/.bun/install/cache/@oh-my-pi/pi-natives@0.0.2@@@1/package.json"
+cp "$R/out/pi_natives.android-arm64.node" "$T/.bun/install/cache/@oh-my-pi/pi-natives@0.0.2@@@1/native/"
+dev "file://$R19" verify >/tmp/vdrift-out.log 2>/tmp/vdrift-err.log
+chk "export drift: still exits 0" "$?" "0"
+grep -Eq "^addon +$V0 +android-arm64 +17 exports +missing: EditSession$" /tmp/vdrift-out.log &&
+	ok "export drift: the loaded row says missing" ||
+	{ no "export drift: no missing row"; tail -3 /tmp/vdrift-out.log | sed 's|^|       |'; }
+grep -q 'the addon at .* is missing native exports: EditSession' /tmp/vdrift-err.log &&
+	ok "export drift: the warning is on stderr" || no "export drift: warning in the wrong stream"
+grep -Eq '^addon +0\.0\.2 +missing: EditSession$' /tmp/vdrift-out.log &&
+	ok "export drift: a drifting leftover is named" || no "export drift: leftover drift silent"
+dev "file://$R19" install >/tmp/vdrift-install.log 2>&1
+chk "install with drift: exits 0" "$?" "0"
+grep -q 'is missing native exports: EditSession' /tmp/vdrift-install.log &&
+	ok "install with drift: the warning survives the quiet check" || no "install with drift: warning dropped"
+rm -f "$T/bunload"
+rm -rf "$T/.bun/install/cache/@oh-my-pi/pi-natives@0.0.2@@@1"
+
 mkdir -p "$T/.bun/install/cache/@oh-my-pi/pi-natives@0.0.1@@@1/native"
 pkg_json "0.0.1" >"$T/.bun/install/cache/@oh-my-pi/pi-natives@0.0.1@@@1/package.json"
 dev "file://$R19" verify >/tmp/vleftover.log 2>&1
 chk "leftover failure: the run still exits 0" "$?" "0"
 grep -q 'a leftover addon at .* does not load' /tmp/vleftover.log &&
 	ok "leftover failure: warned, not fatal" || { no "leftover failure: no warning"; tail -3 /tmp/vleftover.log | sed 's|^|       |'; }
-grep -Eq '^addon +0\.0\.1 +failed:' /tmp/vleftover.log && ok "leftover failure: the row says failed" ||
+grep -Eq '^addon +0\.0\.1 +failed$' /tmp/vleftover.log && ok "leftover failure: the row says failed" ||
 	no "leftover failure: no failed row"
 rm -rf "$T/.bun/install/cache/@oh-my-pi/pi-natives@0.0.1@@@1"
 
@@ -877,9 +902,9 @@ case "${2:-}" in
 	*/native/index.js)
 		d="${2%/native/index.js}"
 		if [ -f "$d/native/pi_natives.android-arm64.node" ]; then
-			echo "android-arm64|17|"; exit 0
+			echo "android-arm64|17|ok|"; exit 0
 		fi
-		echo "android-arm64|0|countTokens"; exit 1
+		echo "cannot load the addon" >&2; exit 1
 		;;
 esac
 if [ "$1" = install ] && [ "$2" = -g ]; then
@@ -951,7 +976,7 @@ import pathlib
 b = pathlib.Path('$R/out/pi_natives.android-arm64.node').read_bytes()
 pathlib.Path('$RX/pi_natives.android-arm64.node').write_bytes(b.replace(b'$S0', b'$S2'))"
 fake_curl "$FX/curl" "$V1" "$V2"   # this repository publishes the $V2 the fixture carries
-printf '#!/bin/sh\nexit 0\n' >"$FX/bun"
+printf '#!/bin/sh\ncase "$2" in */native/index.js) echo "android-arm64|17|ok|" ;; esac\nexit 0\n' >"$FX/bun"
 printf '#!/bin/sh\nexit 0\n' >"$XDGR/bin/omp"   # something to run in the root in use, so its bin dir is named
 chmod +x "$FX/curl" "$FX/bun" "$XDGR/bin/omp"
 env -i HOME="$TX" XDG_CACHE_HOME="$TX/.cache" TMPDIR="$TX/tmp" PREFIX="$TX/usr" XDG_CONFIG_HOME="$TX/.config" \
@@ -1060,6 +1085,15 @@ install)
 	cat >"$PKGROOT/bin/bun" <<'BUNF'
 #!/bin/sh
 echo "bun $*" >>"$BUNLOG"
+case "${2:-}" in
+*/native/index.js)
+	d="${2%/native/index.js}"
+	if [ -f "$d/native/pi_natives.android-arm64.node" ]; then
+		echo "android-arm64|17|ok|"; exit 0
+	fi
+	echo "cannot load the addon" >&2; exit 1
+	;;
+esac
 if [ "$1" = install ] && [ "$2" = -g ]; then
 	v="${3#@oh-my-pi/pi-coding-agent@}"
 	p="$PKGROOT/install/cache/@oh-my-pi/pi-natives@$v@@@1"
@@ -1123,7 +1157,7 @@ if [ "$fails" -eq 0 ]; then
 		/tmp/vssh-status.log /tmp/vssh-status2.log /tmp/v-curl.log /tmp/vcurl-plain.log /tmp/v-bun.log /tmp/vnobin.log \
 		/tmp/vstatus-out.log /tmp/vstatus-err.log /tmp/vverify-out.log /tmp/vverify-err.log \
 		/tmp/vverbose.log /tmp/vverifyfail.log /tmp/vleftover.log /tmp/vompfail.log \
-		/tmp/vask.log /tmp/vpty.log /tmp/vpty-enter.log /tmp/vpty-ro.log /tmp/vpty-again.log \
+		/tmp/vask.log /tmp/vdrift-out.log /tmp/vdrift-err.log /tmp/vdrift-install.log /tmp/vpty.log /tmp/vpty-enter.log /tmp/vpty-ro.log /tmp/vpty-again.log \
 		/tmp/vpty-direct.log /tmp/v2-out.log /tmp/v2-err.log \
 		/tmp/vrc.log /tmp/vdoctor.log /tmp/vdoctor-ok.log \
 		/tmp/v404.log /tmp/v403.log /tmp/v5xx.log \

@@ -29,7 +29,7 @@ VERIFY_LOG="verify.log"
 PROBE_JS="probe.mjs"
 UPSTREAM_REPO="can1357/oh-my-pi"        # upstream project: its newest release has no build here until we build one
 REPO="${OMP_TERMUX_REPO:-hmeqo/omp-termux}"
-TOOL_VERSION=0.6.0                      # a label only: every comparison reads the content hash
+TOOL_VERSION=0.6.1                      # a label only: every comparison reads the content hash
 PROG="omp-termux"                        # names this script in hints; dev/omp-termux-dev overrides it
 PARENT_PATH="$PATH"                      # inherited before use_root prepends to ours: the PATH hints judge the user's shell
 SELF_URL="${OMP_TERMUX_RAW_BASE:-https://raw.githubusercontent.com/$REPO/main}/bin/omp-termux"
@@ -608,7 +608,7 @@ ensure_omp() { # $1 = version; bun and the CLI at that version, the addon is the
 
 # --- verification -----------------------------------------------------------------------------------
 check_addons() { # $1 = 1 to print the rows (the verify verb); quiet otherwise, dies when the loaded copy fails
-	local full="${1:-0}" rec version addon dir cli d v line rt n miss lrc rc=0 probe="$SCRATCH/$PROBE_JS" errf="$SCRATCH/$PROBE_JS.err" left hidden
+	local full="${1:-0}" rec version addon dir cli d v line rt n state miss lrc rc=0 probe="$SCRATCH/$PROBE_JS" errf="$SCRATCH/$PROBE_JS.err" left hidden
 	[ -n "$(natives_dirs)" ] || die "no @oh-my-pi/pi-natives on this machine; nothing to verify"
 	[ -n "${SCRATCH:-}" ] || die "no scratch directory for the probe"
 	[ -n "$BUN_BIN" ] || die "bun not found (looked for 'bun' on PATH and under $BUN_DEFAULT); cannot load-test"
@@ -617,26 +617,30 @@ check_addons() { # $1 = 1 to print the rows (the verify verb); quiet otherwise, 
 	cat >"$probe" <<'EOF'
 const target = process.argv[2]
 const mod = await import(target)
-const required = ["countTokens", "visibleWidth", "grep", "Shell", "PtySession", "TtyWriter", "EditSession"]
-const missing = required.filter(n => mod[n] === undefined)
+const expected = ["countTokens", "visibleWidth", "grep", "Shell", "PtySession", "EditSession"]
+const missing = expected.filter(n => mod[n] === undefined)
 const absent = ["DesktopSession", "copyToClipboard", "AudioCapture"].filter(n => mod[n] === undefined)
 const rt = `${process.platform}-${process.arch}`
-console.log(`${rt}|${Object.keys(mod).length}|${missing.join(",")}`)
+console.log(`${rt}|${Object.keys(mod).length}|${missing.length ? "missing" : "ok"}|${missing.join(",")}`)
 if (absent.length && process.env.OMP_TERMUX_VERBOSE) console.error(`platform-trimmed (expected on Android): ${absent.join(", ")}`)
-if (missing.length) process.exit(1)
 EOF
 	if [ -n "$dir" ]; then
 		line="$("$BUN_BIN" "$probe" "$dir/native/index.js" 2>"$errf")" || rc=1
 		line="${line%%$'\n'*}"
-		IFS='|' read -r rt n miss <<<"$line"
-		if [ "$rc" -ne 0 ]; then
+		IFS='|' read -r rt n state miss <<<"$line"
+		if [ "$rc" -ne 0 ] || [ -z "$state" ]; then
 			if [ "$full" = 1 ]; then
-				printf '%-6s %-8s %-14s %-12s %s\n' "addon" "$version" "$rt" "$n exports" "failed${miss:+: $miss}"
+				printf '%-6s %-8s %-14s %-12s %s\n' "addon" "$version" "$rt" "$n exports" "failed"
 				warn "the addon the device loads does not load: $dir"
 				sed 's/^/  /' "$errf" >&2
 			else
 				sed 's/^/  /' "$errf" >&2
 				die "the addon at $dir does not load" "run 'omp-termux verify' for the loader output"
+			fi
+		elif [ "$state" = missing ]; then
+			warn "the addon at $dir is missing native exports: $miss"
+			if [ "$full" = 1 ]; then
+				printf '%-6s %-8s %-14s %-12s %s\n' "addon" "$version" "$rt" "$n exports" "missing: $miss"
 			fi
 		elif [ "$full" = 1 ]; then
 			printf '%-6s %-8s %-14s %-12s %s\n' "addon" "$version" "$rt" "$n exports" "ok (loaded)"
@@ -653,14 +657,22 @@ EOF
 		lrc=0
 		line="$("$BUN_BIN" "$probe" "$d/native/index.js" 2>"$errf")" || lrc=1
 		line="${line%%$'\n'*}"
-		IFS='|' read -r rt n miss <<<"$line"
-		if [ "$lrc" -ne 0 ]; then
+		IFS='|' read -r rt n state miss <<<"$line"
+		if [ "$lrc" -ne 0 ] || [ -z "$state" ]; then
 			warn "a leftover addon at $d does not load"
-			miss="${miss:-unknown}"
 			if [ -n "${OMP_TERMUX_VERBOSE:-}" ]; then
-				printf '%-6s %-8s %-14s %-12s %s\n' "addon" "$v" "$rt" "$n exports" "failed: $miss"
+				printf '%-6s %-8s %-14s %-12s %s\n' "addon" "$v" "$rt" "$n exports" "failed"
 			else
-				printf '%-6s %-8s %s\n' "addon" "$v" "failed: $miss"
+				printf '%-6s %-8s %s\n' "addon" "$v" "failed"
+			fi
+			continue
+		fi
+		if [ "$state" = missing ]; then
+			warn "a leftover addon at $d is missing native exports: $miss"
+			if [ -n "${OMP_TERMUX_VERBOSE:-}" ]; then
+				printf '%-6s %-8s %-14s %-12s %s\n' "addon" "$v" "$rt" "$n exports" "missing: $miss"
+			else
+				printf '%-6s %-8s %s\n' "addon" "$v" "missing: $miss"
 			fi
 			continue
 		fi
@@ -998,6 +1010,7 @@ device_is_current() { # $1 = target version; 0 when the addon is in place, omp e
 		rm -f "$log"
 		return 1
 	fi
+	if [ -s "$log" ]; then cat "$log" >&2; fi
 	rm -f "$log"
 	return 0
 }

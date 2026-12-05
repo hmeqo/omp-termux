@@ -104,10 +104,13 @@ addon  18.18.0  ok (leftover)
 omp    18.18.3  starts         ok
 ```
 
+`missing: <names>` 行表示插件加载成功,但某个预期导出不存在。上游会在 release 之间给导出改名,
+所以这是提示而非加载失败:只告警并打印该行,只有无法导入插件才算失败。
+
 最后输出 `omp-termux: verify ok`。行输出写到 stdout;进度(`==> ...`)、警告和错误写到 stderr。
 `check_addons` 用 bun 加载 loader 解析的那一份和每一个旧副本,并检查导出集合(Android 裁掉的模块应当缺失)。
 输出上最多列两行旧副本,再附一行 `addon  +N more leftovers (OMP_TERMUX_VERBOSE=1 lists them)`;
-加载失败的旧副本总是列出,`OMP_TERMUX_VERBOSE=1` 时每行都带导出数。
+缺少导出或加载失败的旧副本总是列出,`OMP_TERMUX_VERBOSE=1` 时每行都带导出数。
 只有 loader 解析的那一份能让整次运行失败:另一个 release 的残留包不必带有适配本平台的插件。
 之后 `run_verify` 运行用户已有的 `omp`(取自 `PATH`,否则 bun 的根),当它不是 `$BUN_HOME/bin/omp` 时告警,
 启动失败则判为失败。加载失败的副本会连同所在目录一起报告;安装失败时会提示执行 `omp-termux verify`。
