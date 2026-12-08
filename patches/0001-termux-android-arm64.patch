@@ -3,9 +3,9 @@
 #   upstream  : https://github.com/can1357/oh-my-pi        (MIT)
 #   pull      : https://github.com/can1357/oh-my-pi/pull/6350
 #   head sha  : 5981c2d61da6030829b2581e820a52c277035855  (base: main e0996aad2cf4)
-#   rebased   : 2026-12-01 onto v19.4.0 (b28a3d9); the CHANGELOG hunks are dropped.
+#   rebased   : 2026-12-08 onto v19.4.9 (67e3ac1); the CHANGELOG hunks are dropped.
 #
-# 16 files, +96/-43 against v19.4.0. Summary:
+# 16 files, +96/-43 against v19.4.9. Summary:
 #   crates/natives              arboard + clipboard/desktop modules become
 #                               cfg(not(target_os = "android")) — arboard has no
 #                               Android backend.
@@ -27,13 +27,11 @@
 # The desktop-adapter pass-through this patch used to carry is gone: v18.7.0
 # onward keep the shared native entrypoint importable with a missing
 # DesktopSession and defer its rejection to the first desktop use.
-#
-# Applied by apply_patch in dev/omp-termux-dev (git apply, CHANGELOG hunks excluded).
 diff --git a/crates/builtins/src/lib.rs b/crates/builtins/src/lib.rs
-index 78c0bac..845c948 100644
+index 509472868c..ca72258a80 100644
 --- a/crates/builtins/src/lib.rs
 +++ b/crates/builtins/src/lib.rs
-@@ -234,6 +234,6 @@ pub use proc_snapshot::{ProcInfo, ProcessStatus};
+@@ -307,6 +307,6 @@ pub use proc_snapshot::{ProcInfo, ProcessStatus};
  /// implementation.
  #[cfg(all(
  	feature = "util.procs",
@@ -42,10 +40,10 @@ index 78c0bac..845c948 100644
  ))]
  pub use proc_snapshot::sys as proc_sys;
 diff --git a/crates/builtins/src/proc_match.rs b/crates/builtins/src/proc_match.rs
-index 1741d09..c2642ad 100644
+index c1b0c411e2..99abcf24b1 100644
 --- a/crates/builtins/src/proc_match.rs
 +++ b/crates/builtins/src/proc_match.rs
-@@ -340,13 +340,13 @@ const SIGNALS: &[(&str, i32)] = &[
+@@ -349,13 +349,13 @@ const SIGNALS: &[(&str, i32)] = &[
  ];
  
  /// Whether `number` is a real-time signal (Linux), which has no name here.
@@ -62,10 +60,19 @@ index 1741d09..c2642ad 100644
  	false
  }
 diff --git a/crates/builtins/src/proc_snapshot.rs b/crates/builtins/src/proc_snapshot.rs
-index 144dd2a..206cf82 100644
+index 4c6d64e7c2..321de3d1de 100644
 --- a/crates/builtins/src/proc_snapshot.rs
 +++ b/crates/builtins/src/proc_snapshot.rs
-@@ -116,7 +116,7 @@ fn parse_procargs2(buffer: &[u8]) -> Vec<String> {
+@@ -154,7 +154,7 @@ fn procargs2_env(buffer: &[u8]) -> impl Iterator<Item = &[u8]> {
+ }
+ 
+ /// The value of the first `name=value` among `vars`; `None` when none sets `name`.
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "android", target_os = "linux", target_os = "macos"))]
+ fn env_var_value<'a>(mut vars: impl Iterator<Item = &'a [u8]>, name: &[u8]) -> Option<&'a [u8]> {
+ 	vars.find_map(|var| var.strip_prefix(name)?.strip_prefix(b"="))
+ }
+@@ -172,7 +172,7 @@ fn procargs2_strings(buffer: &[u8]) -> Option<(usize, impl Iterator<Item = &[u8]
  }
  
  /// Linux process primitives: procfs and pidfds.
@@ -74,14 +81,7 @@ index 144dd2a..206cf82 100644
  pub mod sys {
  	use std::{
  		fs,
-@@ -156,5 +156,5 @@
- /// The value of the first `name=value` among `vars`; `None` when none sets `name`.
--#[cfg(any(target_os = "linux", target_os = "macos"))]
-+#[cfg(any(target_os = "android", target_os = "linux", target_os = "macos"))]
- fn env_var_value<'a>(mut vars: impl Iterator<Item = &'a [u8]>, name: &[u8]) -> Option<&'a [u8]> {
- 	vars.find_map(|var| var.strip_prefix(name)?.strip_prefix(b"="))
- }
-@@ -197,7 +197,7 @@ pub mod sys {
+@@ -287,7 +287,7 @@ pub mod sys {
  	}
  }
  
@@ -90,7 +90,7 @@ index 144dd2a..206cf82 100644
  mod proc_snapshot {
  	use std::{collections::HashMap, fs, os::fd::AsFd, time::Duration};
  
-@@ -364,6 +364,24 @@ mod proc_snapshot {
+@@ -460,6 +460,24 @@ mod proc_snapshot {
  				return alive();
  			}
  			let Some(pidfd) = sys::open_pidfd(self.pid) else {
@@ -115,7 +115,7 @@ index 144dd2a..206cf82 100644
  				return false;
  			};
  			if !alive() {
-@@ -490,6 +508,7 @@ mod proc_snapshot {
+@@ -586,6 +604,7 @@ mod proc_snapshot {
  		Some((ids.next()?, ids.next()?))
  	}
  
@@ -123,7 +123,7 @@ index 144dd2a..206cf82 100644
  	fn uptime_seconds() -> Option<f64> {
  		fs::read_to_string("/proc/uptime")
  			.ok()?
-@@ -1876,7 +1895,7 @@ mod proc_snapshot {
+@@ -2109,7 +2128,7 @@ mod proc_snapshot {
  	}
  }
  
@@ -132,7 +132,7 @@ index 144dd2a..206cf82 100644
  pub use proc_snapshot::{ProcInfo, threads_by_pid};
  
  /// The processes a signal must never reach: this one and its ancestors.
-@@ -1900,7 +1919,7 @@ pub use proc_snapshot::{ProcInfo, threads_by_pid};
+@@ -2133,7 +2152,7 @@ pub use proc_snapshot::{ProcInfo, threads_by_pid};
  ///
  /// Listing is unaffected: `pgrep` still reports ancestors and `ps` still shows
  /// them. Only signalling consults this.
@@ -141,7 +141,7 @@ index 144dd2a..206cf82 100644
  pub struct HostProcesses {
  	/// This process and its ancestors, nearest first.
  	pub pids:  smallvec::SmallVec<[i32; 16]>,
-@@ -1913,17 +1932,17 @@ pub struct HostProcesses {
+@@ -2146,17 +2165,17 @@ pub struct HostProcesses {
  /// Keeping the walk over this rather than over [`ProcInfo`] lets the recycling
  /// cases — which are otherwise only reachable by winning a race against the OS —
  /// be tested with a synthetic tree.
@@ -164,10 +164,10 @@ index 144dd2a..206cf82 100644
  	/// Whether signalling `target` would reach this process or one of its
  	/// ancestors.
 diff --git a/crates/builtins/src/ps.rs b/crates/builtins/src/ps.rs
-index 7f1249e..f1a72c7 100644
+index 875d7c52e6..4c239f2096 100644
 --- a/crates/builtins/src/ps.rs
 +++ b/crates/builtins/src/ps.rs
-@@ -1274,7 +1274,7 @@ fn format_ps_elapsed(duration: Duration) -> String {
+@@ -1284,7 +1284,7 @@ fn format_ps_elapsed(duration: Duration) -> String {
  	}
  }
  
@@ -177,7 +177,7 @@ index 7f1249e..f1a72c7 100644
  	let value = fs::read_to_string("/proc/meminfo")
  		.ok()?
 diff --git a/crates/builtins/src/rsync/transport/tcp/sock_unix.rs b/crates/builtins/src/rsync/transport/tcp/sock_unix.rs
-index d28e8c0..a520472 100644
+index d28e8c0672..a5204724df 100644
 --- a/crates/builtins/src/rsync/transport/tcp/sock_unix.rs
 +++ b/crates/builtins/src/rsync/transport/tcp/sock_unix.rs
 @@ -139,7 +139,7 @@ pub(super) fn numeric_host(addr: &Addr) -> String {
@@ -190,7 +190,7 @@ index d28e8c0..a520472 100644
  			0,
  			libc::NI_NUMERICHOST,
 diff --git a/crates/builtins/src/rsync/tree/sys.rs b/crates/builtins/src/rsync/tree/sys.rs
-index 08b8c00..6cefe69 100644
+index e15c133f23..b9ff006a8c 100644
 --- a/crates/builtins/src/rsync/tree/sys.rs
 +++ b/crates/builtins/src/rsync/tree/sys.rs
 @@ -270,8 +270,16 @@ pub(crate) fn mknodat(
@@ -213,11 +213,10 @@ index 08b8c00..6cefe69 100644
  }
  
 diff --git a/crates/natives/Cargo.toml b/crates/natives/Cargo.toml
-index c2bd26b..7f3c277 100644
+index 881cadd012..39d4f2d96b 100644
 --- a/crates/natives/Cargo.toml
 +++ b/crates/natives/Cargo.toml
-@@ -18,8 +18,7 @@ [dependencies]
- [dependencies]
+@@ -19,7 +19,6 @@ workspace = true
  aho-corasick.workspace = true
  anyhow.workspace = true
  async-trait.workspace = true
@@ -225,7 +224,7 @@ index c2bd26b..7f3c277 100644
  base64.workspace = true
  fontdue.workspace = true
  ttf-parser.workspace = true
-@@ -93,6 +92,9 @@ objc2-application-services = { version = "=0.3.2", default-features = true }
+@@ -96,6 +95,9 @@ objc2-application-services = { version = "=0.3.2", default-features = true }
  objc2-core-foundation = "=0.3.2"
  unicode-bidi = "=0.3.18"
  
@@ -236,13 +235,13 @@ index c2bd26b..7f3c277 100644
  libc.workspace = true
  
 diff --git a/crates/natives/src/lib.rs b/crates/natives/src/lib.rs
-index dc5e9b6..2623cfa 100644
+index fc245ea700..1681495f9b 100644
 --- a/crates/natives/src/lib.rs
 +++ b/crates/natives/src/lib.rs
-@@ -30,12 +30,14 @@ pub mod applefm;
- pub mod block;
+@@ -31,12 +31,14 @@ pub mod block;
  #[cfg(all(target_os = "linux", target_env = "gnu"))]
  mod bundled_libc;
+ pub mod chromium;
 +#[cfg(not(target_os = "android"))]
  pub mod clipboard;
  pub mod console_input;
@@ -254,11 +253,27 @@ index dc5e9b6..2623cfa 100644
  pub mod desktop;
  pub mod devicecheck;
  pub mod diff;
+diff --git a/crates/natives/src/pty/unix.rs b/crates/natives/src/pty/unix.rs
+index 3b1100d5e4..15fc22b72d 100644
+--- a/crates/natives/src/pty/unix.rs
++++ b/crates/natives/src/pty/unix.rs
+@@ -51,9 +51,9 @@ pub(super) fn spawn(slave: OwnedFd, spawn: &Spawn<'_>) -> io::Result<Child> {
+ 			if libc::setsid() == -1 {
+ 				return Err(io::Error::last_os_error());
+ 			}
+-			#[cfg(target_os = "linux")]
++			#[cfg(any(target_os = "android", target_os = "linux"))]
+ 			let controlling = libc::ioctl(0, libc::TIOCSCTTY, 0);
+-			#[cfg(not(target_os = "linux"))]
++			#[cfg(not(any(target_os = "android", target_os = "linux")))]
+ 			let controlling = libc::ioctl(0, libc::c_ulong::from(libc::TIOCSCTTY), 0);
+ 			if controlling == -1 {
+ 				return Err(io::Error::last_os_error());
 diff --git a/crates/shell/src/proctree.rs b/crates/shell/src/proctree.rs
-index ffcb9c5..79724ad 100644
+index 29f3fb1c10..8b901c1e0f 100644
 --- a/crates/shell/src/proctree.rs
 +++ b/crates/shell/src/proctree.rs
-@@ -15,7 +15,7 @@ pub use pi_builtins::ProcessStatus;
+@@ -15,7 +15,7 @@ pub use omp_builtins::ProcessStatus;
  
  use crate::cancel::CancelToken;
  
@@ -268,10 +283,10 @@ index ffcb9c5..79724ad 100644
  	use std::{
  		collections::HashSet,
 diff --git a/crates/shell/src/sys/proc.rs b/crates/shell/src/sys/proc.rs
-index 4a49af4..ea7e66d 100644
+index 7614648c91..a07c3e3056 100644
 --- a/crates/shell/src/sys/proc.rs
 +++ b/crates/shell/src/sys/proc.rs
-@@ -169,13 +169,15 @@ fn parse_stat(pid: i32, line: &[u8]) -> Option<ProcInfo> {
+@@ -249,13 +249,15 @@ fn parse_stat(pid: i32, line: &[u8]) -> Option<ProcInfo> {
  	})
  }
  
@@ -289,7 +304,7 @@ index 4a49af4..ea7e66d 100644
  
  	use super::{ProcInfo, parse_stat};
  
-@@ -226,6 +228,14 @@ mod sys {
+@@ -306,6 +308,14 @@ mod sys {
  		Ok((ns * hz / 1_000_000_000) as u64)
  	}
  
@@ -305,7 +320,7 @@ index 4a49af4..ea7e66d 100644
  		// SAFETY: pidfd_open takes scalar arguments and returns a new fd.
  		let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) };
 diff --git a/crates/shell/src/sys/socket.rs b/crates/shell/src/sys/socket.rs
-index c351de7..06a6a3a 100644
+index 1744fb721f..3b40add754 100644
 --- a/crates/shell/src/sys/socket.rs
 +++ b/crates/shell/src/sys/socket.rs
 @@ -385,7 +385,7 @@ fn reverse(addr: IpAddr) -> Option<BString> {
@@ -318,7 +333,7 @@ index c351de7..06a6a3a 100644
  			0,
  			libc::NI_NAMEREQD,
 diff --git a/crates/shell/src/sys/tty.rs b/crates/shell/src/sys/tty.rs
-index 31612e3..5121ea0 100644
+index c5882793dc..f30de2cc14 100644
 --- a/crates/shell/src/sys/tty.rs
 +++ b/crates/shell/src/sys/tty.rs
 @@ -51,7 +51,7 @@ mod unix {
@@ -433,10 +448,10 @@ index 31612e3..5121ea0 100644
  		if let Some(i) = ispeed {
  			// SAFETY: `os` is a valid termios.
 diff --git a/crates/vfs/src/fs.rs b/crates/vfs/src/fs.rs
-index a378045..8ad6a37 100644
+index 9e4b2e0928..fcf3b83cf0 100644
 --- a/crates/vfs/src/fs.rs
 +++ b/crates/vfs/src/fs.rs
-@@ -507,11 +507,17 @@ fn helper_exited() -> io::Error {
+@@ -590,11 +590,17 @@ fn helper_exited() -> io::Error {
  #[cfg(unix)]
  fn may_access(path: &Path, mode: libc::c_int) -> bool {
  	use std::os::unix::ffi::OsStrExt;
@@ -455,11 +470,33 @@ index a378045..8ad6a37 100644
  }
  
  /// Reads a whole host file. Under a cancellable scope the read goes through
+diff --git a/crates/xfs/src/watch/inotify.rs b/crates/xfs/src/watch/inotify.rs
+index 451dfc7da5..db311be9ba 100644
+--- a/crates/xfs/src/watch/inotify.rs
++++ b/crates/xfs/src/watch/inotify.rs
+@@ -259,7 +259,7 @@ impl State {
+ 				});
+ 			if gone {
+ 				// SAFETY: plain syscall on a live descriptor.
+-				unsafe { libc::inotify_rm_watch(inotify, wd) };
++				unsafe { libc::inotify_rm_watch(inotify, wd as _) };
+ 			}
+ 			!gone
+ 		});
+@@ -369,7 +369,7 @@ impl State {
+ 			let path = watch.path.clone();
+ 			self.forget_below(&path, false);
+ 			// SAFETY: plain syscall on a live descriptor.
+-			unsafe { libc::inotify_rm_watch(self.inotify.as_raw_fd(), wd) };
++			unsafe { libc::inotify_rm_watch(self.inotify.as_raw_fd(), wd as _) };
+ 		}
+ 		Ok(())
+ 	}
 diff --git a/packages/natives/scripts/build-bindings.ts b/packages/natives/scripts/build-bindings.ts
-index 089bfd9..e04310e 100644
+index 4d17835feb..970b05c3b3 100644
 --- a/packages/natives/scripts/build-bindings.ts
 +++ b/packages/natives/scripts/build-bindings.ts
-@@ -25,6 +25,12 @@ import { generateEnumExports } from "./gen-enums";
+@@ -22,6 +22,12 @@ import { generateEnumExports } from "./gen-enums";
  // static build so the local addon never retains host Homebrew paths.
  process.env.PCRE2_SYS_STATIC ??= "1";
  
@@ -472,37 +509,3 @@ index 089bfd9..e04310e 100644
  // Windows: cc-rs and rustc auto-locate cl.exe/link.exe through the VS
  // registry, but the cmake crate (opusic-sys' bundled Opus) needs cmake —
  // and its Ninja generator needs ninja — on PATH. VS Build Tools ships both
-diff --git a/crates/xfs/src/watch/inotify.rs b/crates/xfs/src/watch/inotify.rs
-index 451dfc7..db311be 100644
---- a/crates/xfs/src/watch/inotify.rs
-+++ b/crates/xfs/src/watch/inotify.rs
-@@ -259,6 +259,6 @@
- 				});
- 			if gone {
- 				// SAFETY: plain syscall on a live descriptor.
--				unsafe { libc::inotify_rm_watch(inotify, wd) };
-+				unsafe { libc::inotify_rm_watch(inotify, wd as _) };
- 			}
- 			!gone
-@@ -370,6 +370,6 @@
- 			self.forget_below(&path, false);
- 			// SAFETY: plain syscall on a live descriptor.
--			unsafe { libc::inotify_rm_watch(self.inotify.as_raw_fd(), wd) };
-+			unsafe { libc::inotify_rm_watch(self.inotify.as_raw_fd(), wd as _) };
- 		}
- 		Ok(())
- 	}
-diff --git a/crates/natives/src/pty/unix.rs b/crates/natives/src/pty/unix.rs
---- a/crates/natives/src/pty/unix.rs
-+++ b/crates/natives/src/pty/unix.rs
-@@ -52,8 +52,8 @@
- 				return Err(io::Error::last_os_error());
- 			}
--			#[cfg(target_os = "linux")]
-+			#[cfg(any(target_os = "android", target_os = "linux"))]
- 			let controlling = libc::ioctl(0, libc::TIOCSCTTY, 0);
--			#[cfg(not(target_os = "linux"))]
-+			#[cfg(not(any(target_os = "android", target_os = "linux")))]
- 			let controlling = libc::ioctl(0, libc::c_ulong::from(libc::TIOCSCTTY), 0);
- 			if controlling == -1 {
- 				return Err(io::Error::last_os_error());

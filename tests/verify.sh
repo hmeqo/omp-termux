@@ -12,6 +12,10 @@
 set -u
 R=$(cd "$(dirname "$0")/.." && pwd)
 [ -n "$R" ] && [ -f "$R/bin/omp-termux" ] || { echo "verify: cannot locate the repository; refusing to run" >&2; exit 1; }
+# Some shells ship coreutils as builtins whose `env -i` silently does nothing; every section below needs the real
+# binary. `type -P` names the external file even when the shell shadows it (a bare name means there is none).
+ENV_BIN=$(type -P env 2>/dev/null || true)
+case "$ENV_BIN" in /*) env() { "$ENV_BIN" "$@"; } ;; esac
 fails=0
 skips=0
 ok() { printf '  ok   %s\n' "$1"; }
@@ -187,8 +191,9 @@ fake_tools() { # $1 = directory; the coreutils the tool needs, with no host `omp
 	mkdir -p "$1"
 	for t in bash sh env sed grep head tail cut tr sort uniq find du df awk uname readlink dirname basename \
 		mkdir rmdir rm cp mv ln chmod cat date sha256sum mktemp install unzip python3 mount unshare; do
-		p="$(command -v "$t" 2>/dev/null || true)"
-		[ -n "$p" ] && ln -sf "$p" "$1/$t"
+		p="$(type -P "$t" 2>/dev/null || true)"
+		case "$p" in /*) ;; *) p="$(command -v "$t" 2>/dev/null || true)" ;; esac
+		case "$p" in /*) ln -sf "$p" "$1/$t" ;; esac
 	done
 }
 
