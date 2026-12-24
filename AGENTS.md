@@ -57,7 +57,7 @@ a target device over ssh. Both are single bash files organized in sections intro
 | `bin/omp-termux` | The device tool: environment, install/verify/status/doctor, self-update. |
 | `dev/omp-termux-dev` | The build script: cross-compile, drive a target device over ssh. |
 | `install.sh` | Bootstrap: fetch raw `bin/omp-termux`, `bash -n`, run `install latest` (or the given/`$OMP_TERMUX_VERSION`). |
-| `patches/` | Vendored upstream PR #6350 patch with provenance header; read only by the build script. |
+| `patches/` | Vendored Android patch (subset of upstream PR #6350, closed; related #23577) with provenance header; read only by the build script. |
 | `.github/workflows/build.yml` | The only CI: build on tag/dispatch, publish release `omp-<version>`. |
 | `README.md`, `README.zh-CN.md`; `docs/user/install.md`, `font.md`, `.zh-CN.md` | User side: install, verbs, caveats; install details; Nerd Font notes. |
 | `docs/dev/build.md`, `docs/dev/tool.md` | Build and device-tool design docs; `.zh-CN.md` twins beside each. |
@@ -136,7 +136,7 @@ sh tests/verify.sh                          # the local gate: syntax + shellchec
   whose stamp is not the requested version. `install_addon` takes the target from that stamp. `prune_superseded`
   keeps copies a link still reaches, and its `find` omits `-L`.
 - Build script anchors: `PROJ`, `WORK`/`OUT`/`SRC`/`NAPI_CLI_DIR`/`OPUS_PREFIX`/`CARGO_TARGET`, `API=24`, `UPSTREAM`,
-  `PR=6350`, `PR_PATCH_URL`, `NDK`, `PATCH`, `REMOTE_SCRATCH`, `STAGED`, `CFG`.
+  `PR=6350`, `NDK`, `PATCH`, `REMOTE_SCRATCH`, `STAGED`, `CFG`.
 - Cross-file couplings: asset name (`build.yml` ⇄ `$ADDON` ⇄ `fetch_release` ⇄ `finalize_artifact`), tag
   `omp-<version>`, URL bases, CI cache paths mirroring the build dirs, `PR=6350` matching the patch header, and the
   `TOOL_VERSION=` line `install.sh` parses.
@@ -161,7 +161,6 @@ No telemetry, no identifiers, nothing sent beyond the request itself. The only e
 - `github.com/<repo>/releases/download/omp-<ver>/pi_natives.android-arm64.node` — the addon.
 - `github.com/oven-sh/bun/releases/latest/download/bun-linux-aarch64-android.zip` — the bun fallback.
 - `github.com/<upstream>.git` — the build script's clone.
-- `patch-diff.githubusercontent.com/raw/<upstream>/pull/6350.diff` — the patch fallback.
 - ssh/scp to `OMP_TERMUX_HOST` — the device verbs.
 
 `OMP_TERMUX_NO_UPDATE_CHECK` disables the only periodic request. `tests/verify.sh` asserts this allowlist over every

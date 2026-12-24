@@ -29,7 +29,7 @@
 
 `fetch_source` 把上游 tag `v<version>` 克隆到 `work/src`,这是可丢弃的克隆:会被清空或硬重置,绝不手工修改。
 `apply_patch` 用 `git apply` 严格应用内置的 `patches/*.patch`(不允许模糊匹配,不允许 3-way),并检查补丁应改到的
-标记;只有头部写明当前 PR 的补丁文件才可用。没有可用文件时,会下载 PR diff。
+标记;只有头部写明当前 PR 的补丁文件才可用。没有可用文件时构建直接停止:补丁内置,不联网下载。
 
 ## napi CLI
 

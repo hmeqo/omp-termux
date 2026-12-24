@@ -31,7 +31,7 @@ device over ssh refuse in device mode.
 `fetch_source` clones upstream at tag `v<version>` into `work/src`, a throwaway clone that is wiped or hard-reset and
 never hand-edited. `apply_patch` applies the vendored `patches/*.patch` strictly with `git apply` (no fuzz, no 3-way)
 and checks the marker the patch has to change; a file is eligible only when its header names the current PR. Without
-an eligible file, the PR diff is downloaded.
+an eligible file, the build stops — the patch is vendored, never downloaded.
 
 ## The napi CLI
 

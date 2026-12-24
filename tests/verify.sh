@@ -52,7 +52,7 @@ env -i TERMUX_VERSION=0.118 HOME=/tmp PATH="/usr/local/bin:/usr/bin:/bin" \
 chk "build half: status --json refused" "$?" "1"
 
 # Every URL the scripts can reach is on the privacy allowlist: this repository's raw tree and releases, bun's
-# Android zip, upstream's clone and releases, and the PR diff the build half applies.
+# Android zip, upstream's clone and releases, and this repository's raw files.
 REPO_SLUG="$(sed -n 's/^REPO="\${OMP_TERMUX_REPO:-\([^}]*\)}".*/\1/p' "$R/bin/omp-termux" | head -n1)"
 UP_SLUG="$(sed -n 's/^UPSTREAM_REPO="\([^"]*\)".*/\1/p' "$R/bin/omp-termux" | head -n1)"
 urls="$(grep -hoE 'https?://[^"'"'"' ]+' "$R/bin/omp-termux" "$R/dev/omp-termux-dev" "$R/install.sh" | sort -u)"
@@ -67,8 +67,6 @@ for u in $urls; do
 		'https://github.com/$REPO/'*) ;;
 		"https://github.com/$UP_SLUG"*) ;;
 		'https://github.com/$UPSTREAM_REPO'*) ;;
-		"https://patch-diff.githubusercontent.com/raw/$UP_SLUG/"*) ;;
-		'https://patch-diff.githubusercontent.com/raw/$UPSTREAM_REPO/'*) ;;
 		*)
 			no "egress: $u is not on the allowlist"
 			egress_bad=1

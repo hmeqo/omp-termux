@@ -47,7 +47,6 @@ CARGO_TARGET="${CARGO_TARGET_DIR:-$WORK/cargo-target}"
 API=24
 UPSTREAM="https://github.com/$UPSTREAM_REPO.git"
 PR=6350
-PR_PATCH_URL="https://patch-diff.githubusercontent.com/raw/$UPSTREAM_REPO/pull/${PR}.diff"
 
 # Optional saved target: `omp-termux-dev device user@host` writes this file; the environment wins over it.
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}/omp-termux/config"
@@ -92,7 +91,7 @@ vendored_patch() {
 	return 1
 }
 
-PATCH="$(vendored_patch || printf '%s' "$WORK/upstream-${PR}.diff")"
+PATCH="$(vendored_patch || true)"
 
 fetch_source() { # $1 = version
 	local ref="v$1"
@@ -116,12 +115,7 @@ apply_patch() {
 		msg "patch already present in the source tree (upstream may have merged it), skipping"
 		return
 	fi
-	if [ ! -f "$PATCH" ]; then
-		msg "downloading upstream patch (PR #$PR)"
-		curl -fsSL --retry 3 --connect-timeout 15 --max-time 120 "$PR_PATCH_URL" -o "$PATCH.tmp" ||
-			{ rm -f "$PATCH.tmp"; die "patch download failed: $PR_PATCH_URL"; }
-		mv -f "$PATCH.tmp" "$PATCH"
-	fi
+	[ -n "$PATCH" ] || die "no vendored patch for PR #$PR in $PROJ/patches (its header must name /pull/$PR)"
 	msg "applying $(basename "$PATCH")"
 	git -C "$SRC" apply --exclude='*CHANGELOG.md' "$PATCH" ||
 		die "patch did not apply — upstream changed those files. Patch kept at $PATCH"

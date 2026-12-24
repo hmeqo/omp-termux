@@ -1,7 +1,8 @@
 # Termux/Android runtime support for @oh-my-pi/pi-natives
 #
 #   upstream  : https://github.com/can1357/oh-my-pi        (MIT)
-#   pull      : https://github.com/can1357/oh-my-pi/pull/6350
+#   pull      : https://github.com/can1357/oh-my-pi/pull/6350  (closed unmerged 2026-12-20)
+#   related   : https://github.com/can1357/oh-my-pi/pull/23577  (open; whole-app Termux build)
 #   head sha  : 5981c2d61da6030829b2581e820a52c277035855  (base: main e0996aad2cf4)
 #   rebased   : 2026-12-08 onto v19.4.9 (67e3ac1); the CHANGELOG hunks are dropped.
 #
