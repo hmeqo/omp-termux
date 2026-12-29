@@ -4,12 +4,11 @@
 #   pull      : https://github.com/can1357/oh-my-pi/pull/6350  (closed unmerged 2026-12-20)
 #   related   : https://github.com/can1357/oh-my-pi/pull/23577  (open; whole-app Termux build)
 #   head sha  : 5981c2d61da6030829b2581e820a52c277035855  (base: main e0996aad2cf4)
-#   rebased   : 2026-12-08 onto v19.4.9 (67e3ac1); the CHANGELOG hunks are dropped.
+#   rebased   : 2026-12-29 onto v19.8.16 (83588ff441); the CHANGELOG hunks are dropped.
 #
-# 16 files, +96/-43 against v19.4.9. Summary:
-#   crates/natives              arboard + clipboard/desktop modules become
-#                               cfg(not(target_os = "android")) — arboard has no
-#                               Android backend.
+# 15 files, +93/-44 against v19.8.16. Summary:
+#   crates/natives              clipboard and desktop modules are cfg'd out on Android
+#                               alongside wasm.
 #   crates/shell                compiles its Linux process backend (proctree.rs) and
 #                               the tty/socket/process syscalls on Android too.
 #   crates/builtins             Bionic-compatible process discovery (/proc), real-time
@@ -28,11 +27,12 @@
 # The desktop-adapter pass-through this patch used to carry is gone: v18.7.0
 # onward keep the shared native entrypoint importable with a missing
 # DesktopSession and defer its rejection to the first desktop use.
+
 diff --git a/crates/builtins/src/lib.rs b/crates/builtins/src/lib.rs
-index 509472868c..ca72258a80 100644
+index 13e14a3f56..b6cdf8c3a6 100644
 --- a/crates/builtins/src/lib.rs
 +++ b/crates/builtins/src/lib.rs
-@@ -307,6 +307,6 @@ pub use proc_snapshot::{ProcInfo, ProcessStatus};
+@@ -309,6 +309,6 @@ pub use proc_snapshot::{ProcInfo, ProcessStatus};
  /// implementation.
  #[cfg(all(
  	feature = "util.procs",
@@ -41,7 +41,7 @@ index 509472868c..ca72258a80 100644
  ))]
  pub use proc_snapshot::sys as proc_sys;
 diff --git a/crates/builtins/src/proc_match.rs b/crates/builtins/src/proc_match.rs
-index c1b0c411e2..99abcf24b1 100644
+index 04223c358a..67b2e1402f 100644
 --- a/crates/builtins/src/proc_match.rs
 +++ b/crates/builtins/src/proc_match.rs
 @@ -349,13 +349,13 @@ const SIGNALS: &[(&str, i32)] = &[
@@ -213,52 +213,33 @@ index e15c133f23..b9ff006a8c 100644
  	}))
  }
  
-diff --git a/crates/natives/Cargo.toml b/crates/natives/Cargo.toml
-index 881cadd012..39d4f2d96b 100644
---- a/crates/natives/Cargo.toml
-+++ b/crates/natives/Cargo.toml
-@@ -19,7 +19,6 @@ workspace = true
- aho-corasick.workspace = true
- anyhow.workspace = true
- async-trait.workspace = true
--arboard.workspace = true
- base64.workspace = true
- fontdue.workspace = true
- ttf-parser.workspace = true
-@@ -96,6 +95,9 @@ objc2-application-services = { version = "=0.3.2", default-features = true }
- objc2-core-foundation = "=0.3.2"
- unicode-bidi = "=0.3.18"
- 
-+[target.'cfg(not(target_os = "android"))'.dependencies]
-+arboard.workspace = true
-+
- [target.'cfg(unix)'.dependencies]
- libc.workspace = true
- 
 diff --git a/crates/natives/src/lib.rs b/crates/natives/src/lib.rs
-index fc245ea700..1681495f9b 100644
+index 8cb46ab70c..f34f3cb0f9 100644
 --- a/crates/natives/src/lib.rs
 +++ b/crates/natives/src/lib.rs
-@@ -31,12 +31,14 @@ pub mod block;
- #[cfg(all(target_os = "linux", target_env = "gnu"))]
+@@ -38,7 +38,7 @@ pub mod block;
  mod bundled_libc;
+ #[cfg(not(target_family = "wasm"))]
  pub mod chromium;
-+#[cfg(not(target_os = "android"))]
+-#[cfg(not(target_family = "wasm"))]
++#[cfg(not(any(target_os = "android", target_family = "wasm")))]
  pub mod clipboard;
+ #[cfg(not(target_family = "wasm"))]
  pub mod console_input;
- pub mod console_threads;
+@@ -48,7 +48,7 @@ pub mod console_threads;
  pub mod crash_handler;
  #[cfg(target_os = "linux")]
  mod dbus_rt;
-+#[cfg(not(target_os = "android"))]
+-#[cfg(not(target_family = "wasm"))]
++#[cfg(not(any(target_os = "android", target_family = "wasm")))]
  pub mod desktop;
+ #[cfg(not(target_family = "wasm"))]
  pub mod devicecheck;
- pub mod diff;
 diff --git a/crates/natives/src/pty/unix.rs b/crates/natives/src/pty/unix.rs
-index 3b1100d5e4..15fc22b72d 100644
+index e3c3fe42a1..472486936f 100644
 --- a/crates/natives/src/pty/unix.rs
 +++ b/crates/natives/src/pty/unix.rs
-@@ -51,9 +51,9 @@ pub(super) fn spawn(slave: OwnedFd, spawn: &Spawn<'_>) -> io::Result<Child> {
+@@ -52,9 +52,9 @@ pub(super) fn spawn(slave: OwnedFd, spawn: &Spawn<'_>) -> io::Result<Child> {
  			if libc::setsid() == -1 {
  				return Err(io::Error::last_os_error());
  			}
@@ -271,7 +252,7 @@ index 3b1100d5e4..15fc22b72d 100644
  			if controlling == -1 {
  				return Err(io::Error::last_os_error());
 diff --git a/crates/shell/src/proctree.rs b/crates/shell/src/proctree.rs
-index 29f3fb1c10..8b901c1e0f 100644
+index 620348b56d..81e0a486ee 100644
 --- a/crates/shell/src/proctree.rs
 +++ b/crates/shell/src/proctree.rs
 @@ -15,7 +15,7 @@ pub use omp_builtins::ProcessStatus;
